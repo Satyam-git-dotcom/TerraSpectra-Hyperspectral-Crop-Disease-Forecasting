@@ -1,0 +1,184 @@
+{
+  "timestamp": "2026-12-10T14:29:48Z",
+  "device": "cpu",
+  "validation_samples": 520,
+  "class_distribution": {
+    "0": 1197,
+    "1": 39007,
+    "2": 197
+  },
+  "models": {
+    "3dcnn": {
+      "model_type": "3dcnn",
+      "architecture": "SpatialSpectral3DCNN",
+      "checkpoint": "3dcnn_best.pt",
+      "checkpoint_epoch": 5,
+      "checkpoint_size_kb": 1051.49,
+      "total_parameters": 87859,
+      "avg_inference_ms_per_sample": 0.9483,
+      "loss": 0.0041,
+      "accuracy": 0.9923,
+      "blight_precision": 0.9756,
+      "blight_recall": 1.0,
+      "blight_f1": 0.9876,
+      "confusion_matrix": [
+        [
+          240,
+          0,
+          0
+        ],
+        [
+          3,
+          236,
+          1
+        ],
+        [
+          0,
+          0,
+          40
+        ]
+      ]
+    },
+    "vit_hybrid": {
+      "model_type": "vit_hybrid",
+      "architecture": "Hybrid3DCNNViT",
+      "checkpoint": "vit_hybrid_best.pt",
+      "checkpoint_epoch": 5,
+      "checkpoint_size_kb": 1233.47,
+      "total_parameters": 101219,
+      "avg_inference_ms_per_sample": 1.4342,
+      "loss": 0.0045,
+      "accuracy": 0.9846,
+      "blight_precision": 0.9756,
+      "blight_recall": 1.0,
+      "blight_f1": 0.9876,
+      "confusion_matrix": [
+        [
+          240,
+          0,
+          0
+        ],
+        [
+          7,
+          232,
+          1
+        ],
+        [
+          0,
+          0,
+          40
+        ]
+      ]
+    }
+  },
+  "comparison": {
+    "accuracy_delta": -0.0077,
+    "blight_f1_delta": 0.0,
+    "blight_recall_delta": 0.0,
+    "parameter_overhead": 13360,
+    "winner_by_blight_f1": "vit_hybrid"
+  },
+  "vit_spectral_attention": {
+    "component_labels": [
+      "PC1",
+      "PC2",
+      "PC3",
+      "PC4",
+      "PC5",
+      "PC6",
+      "PC7",
+      "PC8",
+      "PC9",
+      "PC10",
+      "PC11",
+      "PC12",
+      "PC13",
+      "PC14",
+      "PC15",
+      "PC16"
+    ],
+    "healthy_sample_count": 240,
+    "blight_sample_count": 40,
+    "healthy_attention_weights": [
+      0.06026,
+      0.0621,
+      0.07277,
+      0.06383,
+      0.06286,
+      0.06162,
+      0.06084,
+      0.06193,
+      0.06129,
+      0.06225,
+      0.06255,
+      0.06118,
+      0.06185,
+      0.05962,
+      0.06248,
+      0.06257
+    ],
+    "blight_attention_weights": [
+      0.14882,
+      0.11508,
+      0.09194,
+      0.13768,
+      0.03372,
+      0.04466,
+      0.04438,
+      0.04379,
+      0.04476,
+      0.04314,
+      0.04294,
+      0.04151,
+      0.04245,
+      0.04224,
+      0.0417,
+      0.0412
+    ],
+    "blight_minus_healthy_shift": [
+      0.08855,
+      0.05298,
+      0.01918,
+      0.07385,
+      -0.02914,
+      -0.01696,
+      -0.01647,
+      -0.01815,
+      -0.01653,
+      -0.01912,
+      -0.01961,
+      -0.01967,
+      -0.0194,
+      -0.01738,
+      -0.02077,
+      -0.02137
+    ],
+    "top_blight_components": [
+      {
+        "component": "PC1",
+        "weight": 0.14882,
+        "shift_vs_healthy": 0.08855
+      },
+      {
+        "component": "PC4",
+        "weight": 0.13768,
+        "shift_vs_healthy": 0.07385
+      },
+      {
+        "component": "PC2",
+        "weight": 0.11508,
+        "shift_vs_healthy": 0.05298
+      },
+      {
+        "component": "PC3",
+        "weight": 0.09194,
+        "shift_vs_healthy": 0.01918
+      },
+      {
+        "component": "PC9",
+        "weight": 0.04476,
+        "shift_vs_healthy": -0.01653
+      }
+    ]
+  }
+}

@@ -6,7 +6,7 @@ import argparse
 from dataclasses import asdict, dataclass
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 import torch
@@ -16,16 +16,25 @@ from torch.optim.lr_scheduler import CosineAnnealingLR
 from torch.utils.data import DataLoader
 
 from src.config import (
-    CHECKPOINTS_DIR,
     DEFAULT_HDF5_PATH,
     DEFAULT_MODEL_CHECKPOINT,
     DEFAULT_PCA_ARRAY_PATH,
     DEFAULT_TRAINING_METRICS_PATH,
+    DEFAULT_VIT_CHECKPOINT,
+    DEFAULT_VIT_METRICS_PATH,
 )
 from src.dataset import create_train_val_loaders
 from src.loader import load_cube
 from src.model_3dcnn import SpatialSpectral3DCNN
+from src.model_vit import Hybrid3DCNNViT
 from src.pca import run_pca_pipeline
+
+ModelType = Literal["3dcnn", "vit_hybrid"]
+
+MODEL_DEFAULT_PATHS: dict[ModelType, tuple[Path, Path]] = {
+    "3dcnn": (DEFAULT_MODEL_CHECKPOINT, DEFAULT_TRAINING_METRICS_PATH),
+    "vit_hybrid": (DEFAULT_VIT_CHECKPOINT, DEFAULT_VIT_METRICS_PATH),
+}
 
 
 @dataclass
@@ -159,6 +168,30 @@ def evaluate(
     )
 
 
+def build_model(
+    model_type: ModelType | str,
+    spectral_depth: int,
+    num_classes: int,
+    dropout: float | None = None,
+) -> nn.Module:
+    """Instantiate a supported spatial-spectral architecture."""
+    if model_type == "3dcnn":
+        return SpatialSpectral3DCNN(
+            spectral_depth=spectral_depth,
+            num_classes=num_classes,
+            dropout=0.3 if dropout is None else dropout,
+        )
+    if model_type == "vit_hybrid":
+        return Hybrid3DCNNViT(
+            spectral_depth=spectral_depth,
+            num_classes=num_classes,
+            dropout=0.2 if dropout is None else dropout,
+        )
+    raise ValueError(
+        f"Unsupported model_type '{model_type}'. Expected one of: {list(MODEL_DEFAULT_PATHS)}"
+    )
+
+
 def train_model(
     cube: np.ndarray,
     labels: np.ndarray,
@@ -166,18 +199,29 @@ def train_model(
     batch_size: int = 32,
     lr: float = 1e-3,
     patch_size: int = 9,
-    checkpoint_path: Path = DEFAULT_MODEL_CHECKPOINT,
-    metrics_path: Path = DEFAULT_TRAINING_METRICS_PATH,
+    checkpoint_path: Path | None = None,
+    metrics_path: Path | None = None,
     device: torch.device | None = None,
     seed: int = 42,
+    model_type: ModelType = "3dcnn",
+    dropout: float | None = None,
 ) -> dict[str, Any]:
-    """Complete 3D-CNN training, evaluation, and checkpointing workflow."""
+    """Complete spatial-spectral training, evaluation, and checkpointing workflow."""
+    if model_type not in MODEL_DEFAULT_PATHS:
+        raise ValueError(
+            f"Unsupported model_type '{model_type}'. Expected one of: {list(MODEL_DEFAULT_PATHS)}"
+        )
+
+    default_ckpt, default_metrics = MODEL_DEFAULT_PATHS[model_type]
+    resolved_checkpoint_path = Path(checkpoint_path) if checkpoint_path is not None else default_ckpt
+    resolved_metrics_path = Path(metrics_path) if metrics_path is not None else default_metrics
+
     torch.manual_seed(seed)
     np.random.seed(seed)
 
     selected_device = device or get_device()
-    checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
-    metrics_path.parent.mkdir(parents=True, exist_ok=True)
+    resolved_checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
+    resolved_metrics_path.parent.mkdir(parents=True, exist_ok=True)
 
     spectral_depth = cube.shape[0]
     num_classes = len(np.unique(labels))
@@ -194,10 +238,11 @@ def train_model(
     class_weights = compute_class_weights(labels, num_classes=num_classes).to(selected_device)
     criterion = nn.CrossEntropyLoss(weight=class_weights)
 
-    model = SpatialSpectral3DCNN(
+    model = build_model(
+        model_type=model_type,
         spectral_depth=spectral_depth,
         num_classes=num_classes,
-        dropout=0.3,
+        dropout=dropout,
     ).to(selected_device)
 
     optimizer = AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
@@ -207,8 +252,12 @@ def train_model(
     best_f1 = -1.0
     best_val_loss = float("inf")
 
-    print(f"Training SpatialSpectral3DCNN on {selected_device} for {epochs} epochs...")
-    print(f"Class Distribution: {class_dist} | Class Weights: {[round(w, 2) for w in class_weights.tolist()]}")
+    print(
+        f"Training {model.__class__.__name__} ({model_type}) on {selected_device} for {epochs} epochs..."
+    )
+    print(
+        f"Class Distribution: {class_dist} | Class Weights: {[round(w, 2) for w in class_weights.tolist()]}"
+    )
 
     for epoch in range(1, epochs + 1):
         train_loss, train_acc = train_one_epoch(
@@ -255,6 +304,7 @@ def train_model(
             torch.save(
                 {
                     "epoch": epoch,
+                    "model_type": model_type,
                     "model_state_dict": model.state_dict(),
                     "optimizer_state_dict": optimizer.state_dict(),
                     "val_metrics": asdict(val_metrics),
@@ -262,10 +312,12 @@ def train_model(
                     "num_classes": num_classes,
                     "patch_size": patch_size,
                 },
-                checkpoint_path,
+                resolved_checkpoint_path,
             )
 
     summary: dict[str, Any] = {
+        "model_type": model_type,
+        "architecture": model.__class__.__name__,
         "device": str(selected_device),
         "total_parameters": model.count_parameters(),
         "epochs": epochs,
@@ -273,17 +325,17 @@ def train_model(
         "patch_size": patch_size,
         "best_epoch": max(history, key=lambda h: (h["val_blight_f1"], -h["val_loss"])),
         "history": history,
-        "checkpoint": checkpoint_path.name,
+        "checkpoint": resolved_checkpoint_path.name,
     }
-    metrics_path.write_text(json.dumps(summary, indent=2))
+    resolved_metrics_path.write_text(json.dumps(summary, indent=2))
     return summary
 
 
 def load_model_checkpoint(
     checkpoint_path: Path | str = DEFAULT_MODEL_CHECKPOINT,
     device: torch.device | None = None,
-) -> tuple[SpatialSpectral3DCNN, dict[str, Any]]:
-    """Restore trained SpatialSpectral3DCNN model from saved checkpoint."""
+) -> tuple[nn.Module, dict[str, Any]]:
+    """Restore trained SpatialSpectral3DCNN or Hybrid3DCNNViT model from checkpoint."""
     target_path = Path(checkpoint_path)
     if not target_path.exists():
         raise FileNotFoundError(f"Model checkpoint not found: {target_path}")
@@ -291,7 +343,10 @@ def load_model_checkpoint(
     selected_device = device or get_device()
     checkpoint = torch.load(target_path, map_location=selected_device, weights_only=False)
 
-    model = SpatialSpectral3DCNN(
+    # Default to "3dcnn" for backwards compatibility with Week 2 checkpoints
+    model_type = checkpoint.get("model_type", "3dcnn")
+    model = build_model(
+        model_type=model_type,
         spectral_depth=checkpoint["spectral_depth"],
         num_classes=checkpoint["num_classes"],
     )
@@ -302,7 +357,14 @@ def load_model_checkpoint(
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Train TerraSpectra 3D-CNN")
+    parser = argparse.ArgumentParser(description="Train TerraSpectra spatial-spectral models")
+    parser.add_argument(
+        "--model-type",
+        type=str,
+        choices=list(MODEL_DEFAULT_PATHS),
+        default="3dcnn",
+        help="Architecture to train (3dcnn or vit_hybrid)",
+    )
     parser.add_argument("--epochs", type=int, default=5, help="Number of training epochs")
     parser.add_argument("--batch-size", type=int, default=32, help="Batch size")
     parser.add_argument("--lr", type=float, default=1e-3, help="Learning rate")
@@ -325,5 +387,7 @@ if __name__ == "__main__":
         epochs=args.epochs,
         batch_size=args.batch_size,
         lr=args.lr,
+        model_type=args.model_type,
     )
-    print("\nTraining complete. Summary saved to:", DEFAULT_TRAINING_METRICS_PATH)
+    _, metrics_out = MODEL_DEFAULT_PATHS[args.model_type]
+    print("\nTraining complete. Summary saved to:", metrics_out)

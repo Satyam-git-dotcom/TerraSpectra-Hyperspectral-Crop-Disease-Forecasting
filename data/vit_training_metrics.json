@@ -1,0 +1,34 @@
+{
+  "model_type": "vit_hybrid",
+  "architecture": "Hybrid3DCNNViT",
+  "device": "cpu",
+  "total_parameters": 101219,
+  "epochs": 1,
+  "spectral_depth": 16,
+  "patch_size": 7,
+  "best_epoch": {
+    "epoch": 1,
+    "train_loss": 1.0113,
+    "train_acc": 0.598,
+    "val_loss": 0.6813,
+    "val_acc": 0.76,
+    "val_blight_precision": 0.5556,
+    "val_blight_recall": 1.0,
+    "val_blight_f1": 0.7143,
+    "lr": 1e-05
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 1.0113,
+      "train_acc": 0.598,
+      "val_loss": 0.6813,
+      "val_acc": 0.76,
+      "val_blight_precision": 0.5556,
+      "val_blight_recall": 1.0,
+      "val_blight_f1": 0.7143,
+      "lr": 1e-05
+    }
+  ],
+  "checkpoint": "vit.pt"
+}
