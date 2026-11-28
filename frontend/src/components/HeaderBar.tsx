@@ -10,8 +10,10 @@ interface HeaderBarProps {
   activePreset: CameraPreset;
   isLeftPanelOpen: boolean;
   isRightPanelOpen: boolean;
+  isAnalyticsOpen: boolean;
   onToggleLeftPanel: () => void;
   onToggleRightPanel: () => void;
+  onToggleAnalytics: () => void;
 }
 
 export function HeaderBar({
@@ -21,8 +23,10 @@ export function HeaderBar({
   activePreset,
   isLeftPanelOpen,
   isRightPanelOpen,
+  isAnalyticsOpen,
   onToggleLeftPanel,
   onToggleRightPanel,
+  onToggleAnalytics,
 }: HeaderBarProps) {
   const [utcTime, setUtcTime] = useState<string>("");
 
@@ -237,8 +241,35 @@ export function HeaderBar({
         })}
       </div>
 
-      {/* Right: Basemap Selector, Mission Clock, Telemetry Toggle */}
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+      {/* Right: Analytics Drawer Toggle, Basemap Selector, Mission Clock, Telemetry Toggle */}
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        {/* Week 3 Analytics Modal Trigger */}
+        <button
+          type="button"
+          onClick={onToggleAnalytics}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            padding: "5px 10px",
+            borderRadius: 6,
+            fontSize: 10.5,
+            fontWeight: 700,
+            cursor: "pointer",
+            transition: "all 0.15s ease",
+            border: isAnalyticsOpen
+              ? "1px solid rgba(167, 139, 250, 0.7)"
+              : "1px solid rgba(167, 139, 250, 0.35)",
+            background: isAnalyticsOpen
+              ? "rgba(167, 139, 250, 0.25)"
+              : "rgba(15, 23, 42, 0.7)",
+            color: isAnalyticsOpen ? "#ddd6fe" : "#c4b5fd",
+          }}
+        >
+          <span>📊</span>
+          <span>ANALYTICS</span>
+        </button>
+
         {/* Basemap Switcher */}
         <div
           style={{

@@ -30,6 +30,7 @@ import {
 } from "./LayerControlPanel";
 import { TelemetryPanel } from "./TelemetryPanel";
 import { BottomStatusBar } from "./BottomStatusBar";
+import { AnalyticsModal } from "./AnalyticsModal";
 
 const INITIAL_VIEW_STATE: MapViewState = {
   longitude: FARM_CENTER.longitude,
@@ -125,6 +126,7 @@ export function FarmMap() {
 
   const [isLeftPanelOpen, setIsLeftPanelOpen] = useState<boolean>(true);
   const [isRightPanelOpen, setIsRightPanelOpen] = useState<boolean>(true);
+  const [isAnalyticsOpen, setIsAnalyticsOpen] = useState<boolean>(false);
 
   const [cursorCoord, setCursorCoord] = useState<{ lon: number; lat: number } | null>(null);
   const [activeCell, setActiveCell] = useState<HeatmapGridCell | null>(null);
@@ -386,8 +388,10 @@ Stress Index: ${(c.stressScore * 100).toFixed(1)}%`,
         activePreset={activePreset}
         isLeftPanelOpen={isLeftPanelOpen}
         isRightPanelOpen={isRightPanelOpen}
+        isAnalyticsOpen={isAnalyticsOpen}
         onToggleLeftPanel={() => setIsLeftPanelOpen(!isLeftPanelOpen)}
         onToggleRightPanel={() => setIsRightPanelOpen(!isRightPanelOpen)}
+        onToggleAnalytics={() => setIsAnalyticsOpen(!isAnalyticsOpen)}
       />
 
       {/* Left Flank: Layer & Heatmap Controls */}
@@ -425,6 +429,12 @@ Stress Index: ${(c.stressScore * 100).toFixed(1)}%`,
         pitch={viewState.pitch ?? 0}
         bearing={viewState.bearing ?? 0}
         zoom={viewState.zoom ?? 13.8}
+      />
+
+      {/* Week 3 Analytics Overlay */}
+      <AnalyticsModal
+        isOpen={isAnalyticsOpen}
+        onClose={() => setIsAnalyticsOpen(false)}
       />
     </div>
   );

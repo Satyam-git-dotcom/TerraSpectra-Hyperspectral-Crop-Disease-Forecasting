@@ -36,6 +36,8 @@ DEFAULT_TRAINING_METRICS_PATH = DATA_DIR / "training_metrics.json"
 DEFAULT_VIT_CHECKPOINT = CHECKPOINTS_DIR / "vit_hybrid_best.pt"
 DEFAULT_VIT_METRICS_PATH = DATA_DIR / "vit_training_metrics.json"
 DEFAULT_MODEL_BENCHMARK_PATH = DATA_DIR / "model_benchmark.json"
+DEFAULT_ANALYTICS_PAYLOAD_PATH = DATA_DIR / "analytics_payload.json"
 FRONTEND_OVERLAYS_DIR = REPO_ROOT / "frontend" / "public" / "overlays"
 FRONTEND_PCA_IMAGE_PATH = FRONTEND_OVERLAYS_DIR / "farm_pca_rgb.png"
+FRONTEND_ANALYTICS_PAYLOAD_PATH = REPO_ROOT / "frontend" / "src" / "data" / "analyticsPayload.json"
 
