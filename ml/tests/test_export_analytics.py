@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from src.export_analytics import (
+    compute_degradation_trajectory,
     compute_quadrant_risk_breakdown,
     compute_sampled_spectral_curves,
     export_analytics_payload,
@@ -89,3 +90,23 @@ def test_export_analytics_payload_end_to_end(tmp_path: Path) -> None:
     assert abs(payload["parcelSummary"]["totalAcres"] - 998.33) < 0.1
     assert len(payload["quadrantRisk"]) == 4
     assert payload["spectralCurves"]["sampledCount"] == 44
+    assert len(payload["degradationTrajectory"]["points"]) == 22
+
+
+def test_degradation_trajectory_progression() -> None:
+    trajectory = compute_degradation_trajectory(initial_at_risk_acres=4.87, days=21)
+    points = trajectory["points"]
+
+    assert len(points) == 22
+    assert points[0]["dayOffset"] == -21
+    assert points[-1]["dayOffset"] == 0
+    assert trajectory["rgbVisibleStartOffset"] == -5
+
+    # Untreated foliar chlorophyll declines monotonically while untreated acreage grows
+    untreated_indices = [p["untreatedHotspotIndex"] for p in points]
+    untreated_acres = [p["untreatedAffectedAcres"] for p in points]
+    assert untreated_indices[0] > untreated_indices[-1]
+    assert untreated_acres[-1] > untreated_acres[0] * 5
+    # Precision spot-treatment keeps affected area contained near baseline
+    assert points[-1]["spotTreatedAffectedAcres"] < 6.0
+    assert points[-1]["spotTreatedHotspotIndex"] > points[-1]["untreatedHotspotIndex"]

@@ -57,6 +57,25 @@ export interface SpectralCurvesData {
   };
 }
 
+export interface DegradationTrajectoryPoint {
+  dayOffset: number;
+  label: string;
+  healthyChlorophyllIndex: number;
+  untreatedHotspotIndex: number;
+  spotTreatedHotspotIndex: number;
+  untreatedAffectedAcres: number;
+  spotTreatedAffectedAcres: number;
+}
+
+export interface DegradationTrajectoryData {
+  leadDays: number;
+  rgbVisibleStartOffset: number;
+  baselineAtRiskAcres: number;
+  projectedUntreatedDay0Acres: number;
+  projectedTreatedDay0Acres: number;
+  points: DegradationTrajectoryPoint[];
+}
+
 export interface AnalyticsPayload {
   generatedAt: string;
   parcelSummary: {
@@ -80,4 +99,5 @@ export interface AnalyticsPayload {
   vitSpectralAttention: ViTSpectralAttentionProfile;
   quadrantRisk: QuadrantRiskEntry[];
   spectralCurves: SpectralCurvesData;
+  degradationTrajectory: DegradationTrajectoryData;
 }

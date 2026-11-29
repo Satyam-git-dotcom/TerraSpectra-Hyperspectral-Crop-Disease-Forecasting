@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T15:42:40Z",
+  "generatedAt": "2026-12-10T16:25:13Z",
   "parcelSummary": {
     "name": "TerraSpectra Central Valley Parcel 01",
     "totalAcres": 998.33,
@@ -426,5 +426,212 @@
       "redEdgeMeanShift": -0.086,
       "swirMoistureMeanShift": 0.0329
     }
+  },
+  "degradationTrajectory": {
+    "leadDays": 21,
+    "rgbVisibleStartOffset": -5,
+    "baselineAtRiskAcres": 4.87,
+    "projectedUntreatedDay0Acres": 65.2,
+    "projectedTreatedDay0Acres": 5.11,
+    "points": [
+      {
+        "dayOffset": -21,
+        "label": "D-21",
+        "healthyChlorophyllIndex": 0.88,
+        "untreatedHotspotIndex": 0.814,
+        "spotTreatedHotspotIndex": 0.801,
+        "untreatedAffectedAcres": 5.29,
+        "spotTreatedAffectedAcres": 4.87
+      },
+      {
+        "dayOffset": -20,
+        "label": "D-20",
+        "healthyChlorophyllIndex": 0.878,
+        "untreatedHotspotIndex": 0.811,
+        "spotTreatedHotspotIndex": 0.804,
+        "untreatedAffectedAcres": 5.5,
+        "spotTreatedAffectedAcres": 4.9
+      },
+      {
+        "dayOffset": -19,
+        "label": "D-19",
+        "healthyChlorophyllIndex": 0.875,
+        "untreatedHotspotIndex": 0.808,
+        "spotTreatedHotspotIndex": 0.807,
+        "untreatedAffectedAcres": 5.81,
+        "spotTreatedAffectedAcres": 4.94
+      },
+      {
+        "dayOffset": -18,
+        "label": "D-18",
+        "healthyChlorophyllIndex": 0.874,
+        "untreatedHotspotIndex": 0.803,
+        "spotTreatedHotspotIndex": 0.811,
+        "untreatedAffectedAcres": 6.27,
+        "spotTreatedAffectedAcres": 4.97
+      },
+      {
+        "dayOffset": -17,
+        "label": "D-17",
+        "healthyChlorophyllIndex": 0.874,
+        "untreatedHotspotIndex": 0.795,
+        "spotTreatedHotspotIndex": 0.816,
+        "untreatedAffectedAcres": 6.94,
+        "spotTreatedAffectedAcres": 5.01
+      },
+      {
+        "dayOffset": -16,
+        "label": "D-16",
+        "healthyChlorophyllIndex": 0.875,
+        "untreatedHotspotIndex": 0.786,
+        "spotTreatedHotspotIndex": 0.821,
+        "untreatedAffectedAcres": 7.92,
+        "spotTreatedAffectedAcres": 5.04
+      },
+      {
+        "dayOffset": -15,
+        "label": "D-15",
+        "healthyChlorophyllIndex": 0.877,
+        "untreatedHotspotIndex": 0.772,
+        "spotTreatedHotspotIndex": 0.826,
+        "untreatedAffectedAcres": 9.31,
+        "spotTreatedAffectedAcres": 5.08
+      },
+      {
+        "dayOffset": -14,
+        "label": "D-14",
+        "healthyChlorophyllIndex": 0.88,
+        "untreatedHotspotIndex": 0.755,
+        "spotTreatedHotspotIndex": 0.831,
+        "untreatedAffectedAcres": 11.25,
+        "spotTreatedAffectedAcres": 5.11
+      },
+      {
+        "dayOffset": -13,
+        "label": "D-13",
+        "healthyChlorophyllIndex": 0.883,
+        "untreatedHotspotIndex": 0.732,
+        "spotTreatedHotspotIndex": 0.835,
+        "untreatedAffectedAcres": 13.88,
+        "spotTreatedAffectedAcres": 5.11
+      },
+      {
+        "dayOffset": -12,
+        "label": "D-12",
+        "healthyChlorophyllIndex": 0.885,
+        "untreatedHotspotIndex": 0.703,
+        "spotTreatedHotspotIndex": 0.84,
+        "untreatedAffectedAcres": 17.32,
+        "spotTreatedAffectedAcres": 5.11
+      },
+      {
+        "dayOffset": -11,
+        "label": "D-11",
+        "healthyChlorophyllIndex": 0.886,
+        "untreatedHotspotIndex": 0.669,
+        "spotTreatedHotspotIndex": 0.844,
+        "untreatedAffectedAcres": 21.62,
+        "spotTreatedAffectedAcres": 5.11
+      },
+      {
+        "dayOffset": -10,
+        "label": "D-10",
+        "healthyChlorophyllIndex": 0.886,
+        "untreatedHotspotIndex": 0.63,
+        "spotTreatedHotspotIndex": 0.847,
+        "untreatedAffectedAcres": 26.7,
+        "spotTreatedAffectedAcres": 5.11
+      },
+      {
+        "dayOffset": -9,
+        "label": "D-9",
+        "healthyChlorophyllIndex": 0.885,
+        "untreatedHotspotIndex": 0.588,
+        "spotTreatedHotspotIndex": 0.85,
+        "untreatedAffectedAcres": 32.35,
+        "spotTreatedAffectedAcres": 5.11
+      },
+      {
+        "dayOffset": -8,
+        "label": "D-8",
+        "healthyChlorophyllIndex": 0.883,
+        "untreatedHotspotIndex": 0.545,
+        "spotTreatedHotspotIndex": 0.852,
+        "untreatedAffectedAcres": 38.22,
+        "spotTreatedAffectedAcres": 5.11
+      },
+      {
+        "dayOffset": -7,
+        "label": "D-7",
+        "healthyChlorophyllIndex": 0.88,
+        "untreatedHotspotIndex": 0.505,
+        "spotTreatedHotspotIndex": 0.854,
+        "untreatedAffectedAcres": 43.93,
+        "spotTreatedAffectedAcres": 5.11
+      },
+      {
+        "dayOffset": -6,
+        "label": "D-6",
+        "healthyChlorophyllIndex": 0.877,
+        "untreatedHotspotIndex": 0.468,
+        "spotTreatedHotspotIndex": 0.855,
+        "untreatedAffectedAcres": 49.13,
+        "spotTreatedAffectedAcres": 5.11
+      },
+      {
+        "dayOffset": -5,
+        "label": "D-5",
+        "healthyChlorophyllIndex": 0.875,
+        "untreatedHotspotIndex": 0.438,
+        "spotTreatedHotspotIndex": 0.856,
+        "untreatedAffectedAcres": 53.6,
+        "spotTreatedAffectedAcres": 5.11
+      },
+      {
+        "dayOffset": -4,
+        "label": "D-4",
+        "healthyChlorophyllIndex": 0.874,
+        "untreatedHotspotIndex": 0.413,
+        "spotTreatedHotspotIndex": 0.857,
+        "untreatedAffectedAcres": 57.27,
+        "spotTreatedAffectedAcres": 5.11
+      },
+      {
+        "dayOffset": -3,
+        "label": "D-3",
+        "healthyChlorophyllIndex": 0.874,
+        "untreatedHotspotIndex": 0.393,
+        "spotTreatedHotspotIndex": 0.858,
+        "untreatedAffectedAcres": 60.15,
+        "spotTreatedAffectedAcres": 5.11
+      },
+      {
+        "dayOffset": -2,
+        "label": "D-2",
+        "healthyChlorophyllIndex": 0.875,
+        "untreatedHotspotIndex": 0.379,
+        "spotTreatedHotspotIndex": 0.858,
+        "untreatedAffectedAcres": 62.36,
+        "spotTreatedAffectedAcres": 5.11
+      },
+      {
+        "dayOffset": -1,
+        "label": "D-1",
+        "healthyChlorophyllIndex": 0.877,
+        "untreatedHotspotIndex": 0.368,
+        "spotTreatedHotspotIndex": 0.859,
+        "untreatedAffectedAcres": 64.0,
+        "spotTreatedAffectedAcres": 5.11
+      },
+      {
+        "dayOffset": 0,
+        "label": "D0",
+        "healthyChlorophyllIndex": 0.88,
+        "untreatedHotspotIndex": 0.36,
+        "spotTreatedHotspotIndex": 0.859,
+        "untreatedAffectedAcres": 65.2,
+        "spotTreatedAffectedAcres": 5.11
+      }
+    ]
   }
 }

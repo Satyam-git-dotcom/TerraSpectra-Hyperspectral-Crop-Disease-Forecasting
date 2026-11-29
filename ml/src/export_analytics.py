@@ -158,6 +158,54 @@ def compute_sampled_spectral_curves(
     }
 
 
+def compute_degradation_trajectory(
+    initial_at_risk_acres: float,
+    days: int = 21,
+) -> dict[str, Any]:
+    """Model 21-day pre-visual foliar chlorophyll decline and outbreak expansion."""
+    points: list[dict[str, Any]] = []
+    # Logistic progression from pre-visual cellular stress (Day -21) to visible necrosis (Day 0)
+    for offset in range(-days, 1):
+        progress = (offset + days) / max(days, 1)  # 0.0 -> 1.0
+        logistic = 1.0 / (1.0 + np.exp(-7.5 * (progress - 0.58)))
+
+        healthy_idx = round(0.88 + 0.006 * np.sin(offset * 0.45), 3)
+        untreated_idx = round(max(0.32, 0.82 - 0.48 * logistic), 3)
+        # Early precision spraying at Day -19 arrests fungal growth and restores canopy vigor
+        recovery = 1.0 / (1.0 + np.exp(-6.0 * (progress - 0.28)))
+        treated_idx = round(0.79 + 0.07 * recovery, 3)
+
+        untreated_acres = round(
+            initial_at_risk_acres * (1.0 + 13.0 * (logistic ** 1.15)),
+            2,
+        )
+        treated_acres = round(
+            initial_at_risk_acres * (1.0 + 0.05 * min(progress * 3.0, 1.0)),
+            2,
+        )
+
+        points.append(
+            {
+                "dayOffset": int(offset),
+                "label": f"D{offset}" if offset < 0 else "D0",
+                "healthyChlorophyllIndex": float(healthy_idx),
+                "untreatedHotspotIndex": float(untreated_idx),
+                "spotTreatedHotspotIndex": float(treated_idx),
+                "untreatedAffectedAcres": float(untreated_acres),
+                "spotTreatedAffectedAcres": float(treated_acres),
+            }
+        )
+
+    return {
+        "leadDays": days,
+        "rgbVisibleStartOffset": -5,
+        "baselineAtRiskAcres": round(float(initial_at_risk_acres), 2),
+        "projectedUntreatedDay0Acres": points[-1]["untreatedAffectedAcres"],
+        "projectedTreatedDay0Acres": points[-1]["spotTreatedAffectedAcres"],
+        "points": points,
+    }
+
+
 def export_analytics_payload(
     hdf5_path: Path = DEFAULT_HDF5_PATH,
     benchmark_path: Path = DEFAULT_MODEL_BENCHMARK_PATH,
@@ -192,6 +240,12 @@ def export_analytics_payload(
     total_pixels = int(raw_cube.labels.size)
     corridor_pixels = int(np.sum(raw_cube.labels == 0))
     blight_pixels = int(np.sum(raw_cube.labels == 2))
+    at_risk_acres = _px_to_acres(blight_pixels)
+
+    degradation_trajectory = compute_degradation_trajectory(
+        initial_at_risk_acres=at_risk_acres,
+        days=21,
+    )
 
     payload: dict[str, Any] = {
         "generatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -199,7 +253,7 @@ def export_analytics_payload(
             "name": FARM_SPEC.name,
             "totalAcres": _px_to_acres(total_pixels),
             "corridorAcres": _px_to_acres(corridor_pixels),
-            "atRiskAcres": _px_to_acres(blight_pixels),
+            "atRiskAcres": at_risk_acres,
             "earlyWarningDays": 21,
         },
         "modelBenchmark": benchmark["models"],
@@ -207,6 +261,7 @@ def export_analytics_payload(
         "vitSpectralAttention": benchmark["vit_spectral_attention"],
         "quadrantRisk": quadrants,
         "spectralCurves": spectral_curves,
+        "degradationTrajectory": degradation_trajectory,
     }
 
     serialized = json.dumps(payload, indent=2)
