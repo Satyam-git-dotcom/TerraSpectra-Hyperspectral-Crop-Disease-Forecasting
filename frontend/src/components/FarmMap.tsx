@@ -420,6 +420,7 @@ Stress Index: ${(c.stressScore * 100).toFixed(1)}%`,
             setActiveCell(null);
             setActiveQuadrant(null);
           }}
+          onOpenAnalytics={() => setIsAnalyticsOpen(true)}
         />
       )}
 

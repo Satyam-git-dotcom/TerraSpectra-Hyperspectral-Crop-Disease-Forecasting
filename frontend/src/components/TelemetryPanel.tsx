@@ -6,6 +6,7 @@ interface TelemetryPanelProps {
   activeCell: HeatmapGridCell | null;
   activeQuadrant: QuadrantProperties | null;
   onClearActive: () => void;
+  onOpenAnalytics: () => void;
 }
 
 // 7 key diagnostic spectral bands from 400 to 2500 nm
@@ -19,7 +20,12 @@ const SPECTRAL_BANDS = [
   { name: "SWIR-2", nm: 2200, healthyReflectance: 0.12, blightShift: 0.22 }, // Cellulose/lignin
 ];
 
-export function TelemetryPanel({ activeCell, activeQuadrant, onClearActive }: TelemetryPanelProps) {
+export function TelemetryPanel({
+  activeCell,
+  activeQuadrant,
+  onClearActive,
+  onOpenAnalytics,
+}: TelemetryPanelProps) {
   // Compute simulated spectral reflectance profile for the active cell
   const spectralProfile = useMemo(() => {
     if (!activeCell) return null;
@@ -478,7 +484,36 @@ export function TelemetryPanel({ activeCell, activeQuadrant, onClearActive }: Te
             <span style={{ color: "#94a3b8" }}>3D-CNN Model Accuracy:</span>
             <strong style={{ color: "#34d399" }}>99.23% (100% recall)</strong>
           </div>
+          <div style={{ display: "flex", justifyContent: "space-between" }}>
+            <span style={{ color: "#94a3b8" }}>Hybrid ViT Blight F1:</span>
+            <strong style={{ color: "#a78bfa" }}>0.9876 (100% recall)</strong>
+          </div>
         </div>
+
+        <button
+          type="button"
+          onClick={onOpenAnalytics}
+          style={{
+            marginTop: 8,
+            width: "100%",
+            padding: "7px 10px",
+            borderRadius: 6,
+            background: "rgba(167, 139, 250, 0.14)",
+            border: "1px solid rgba(167, 139, 250, 0.45)",
+            color: "#ddd6fe",
+            fontSize: 10.5,
+            fontWeight: 700,
+            cursor: "pointer",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 6,
+            transition: "all 0.15s ease",
+          }}
+        >
+          <span>📊</span>
+          <span>OPEN FULL WEEK 3 ANALYTICS</span>
+        </button>
       </div>
     </aside>
   );
