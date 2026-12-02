@@ -1,0 +1,142 @@
+"""Thread-safe model registry and geospatial asset loader for FastAPI."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+import json
+from pathlib import Path
+import sys
+import threading
+from typing import Any
+
+import numpy as np
+import torch
+import torch.nn as nn
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+ML_ROOT = REPO_ROOT / "ml"
+if str(ML_ROOT) not in sys.path:
+    sys.path.insert(0, str(ML_ROOT))
+
+from src.config import (  # noqa: E402
+    DEFAULT_ANALYTICS_PAYLOAD_PATH,
+    DEFAULT_METADATA_PATH,
+    DEFAULT_MODEL_BENCHMARK_PATH,
+    DEFAULT_MODEL_CHECKPOINT,
+    DEFAULT_PCA_ARRAY_PATH,
+    DEFAULT_VIT_CHECKPOINT,
+    FARM_SPEC,
+)
+from src.train import get_device, load_model_checkpoint  # noqa: E402
+
+
+class TerraSpectraService:
+    """In-memory cache for trained spatial-spectral models and geospatial data."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self.device: torch.device = get_device()
+        self._models: dict[str, nn.Module] = {}
+        self._checkpoints_meta: dict[str, dict[str, Any]] = {}
+        self._pca_cube: np.ndarray | None = None
+
+    @property
+    def checkpoint_paths(self) -> dict[str, Path]:
+        return {
+            "3dcnn": DEFAULT_MODEL_CHECKPOINT,
+            "vit_hybrid": DEFAULT_VIT_CHECKPOINT,
+        }
+
+    def get_model(self, model_type: str = "vit_hybrid") -> tuple[nn.Module, dict[str, Any]]:
+        """Load and cache requested PyTorch model checkpoint on first access."""
+        paths = self.checkpoint_paths
+        if model_type not in paths:
+            raise ValueError(f"Unknown model_type '{model_type}'. Expected one of {list(paths)}")
+
+        with self._lock:
+            if model_type not in self._models:
+                model, meta = load_model_checkpoint(paths[model_type], device=self.device)
+                self._models[model_type] = model
+                self._checkpoints_meta[model_type] = meta
+            return self._models[model_type], self._checkpoints_meta[model_type]
+
+    def warmup_available_models(self) -> list[str]:
+        """Attempt to preload all checkpoints present on disk."""
+        loaded: list[str] = []
+        for model_type, path in self.checkpoint_paths.items():
+            if path.exists():
+                self.get_model(model_type)
+                loaded.append(model_type)
+        return loaded
+
+    def get_pca_cube(self) -> np.ndarray:
+        """Return cached (16, H, W) PCA cube array."""
+        with self._lock:
+            if self._pca_cube is None:
+                if not DEFAULT_PCA_ARRAY_PATH.exists():
+                    raise FileNotFoundError(
+                        f"PCA array not found at {DEFAULT_PCA_ARRAY_PATH}"
+                    )
+                self._pca_cube = np.load(DEFAULT_PCA_ARRAY_PATH)
+            return self._pca_cube
+
+    def get_parcel_metadata(self) -> dict[str, Any]:
+        """Read farm_metadata.json and enrich with spectral band bounds."""
+        if not DEFAULT_METADATA_PATH.exists():
+            raise FileNotFoundError(f"Parcel metadata missing at {DEFAULT_METADATA_PATH}")
+        data = json.loads(DEFAULT_METADATA_PATH.read_text())
+        data["wavelength_range_nm"] = (
+            f"{int(FARM_SPEC.wavelength_min_nm)}-{int(FARM_SPEC.wavelength_max_nm)} nm"
+        )
+        return data
+
+    def get_analytics_payload(self) -> dict[str, Any]:
+        """Read precomputed Week 3 analytics payload JSON."""
+        if not DEFAULT_ANALYTICS_PAYLOAD_PATH.exists():
+            raise FileNotFoundError(
+                f"Analytics payload missing at {DEFAULT_ANALYTICS_PAYLOAD_PATH}"
+            )
+        return json.loads(DEFAULT_ANALYTICS_PAYLOAD_PATH.read_text())
+
+    def get_models_registry(self) -> list[dict[str, Any]]:
+        """Assemble metadata and benchmark KPIs for all configured architectures."""
+        benchmark_models: dict[str, Any] = {}
+        if DEFAULT_MODEL_BENCHMARK_PATH.exists():
+            benchmark_models = json.loads(DEFAULT_MODEL_BENCHMARK_PATH.read_text()).get(
+                "models", {}
+            )
+
+        arch_names = {
+            "3dcnn": "SpatialSpectral3DCNN",
+            "vit_hybrid": "Hybrid3DCNNViT",
+        }
+        entries: list[dict[str, Any]] = []
+
+        for model_type, ckpt_path in self.checkpoint_paths.items():
+            bench = benchmark_models.get(model_type, {})
+            loaded_model = self._models.get(model_type)
+            entries.append(
+                {
+                    "model_type": model_type,
+                    "architecture": bench.get("architecture", arch_names[model_type]),
+                    "checkpoint_file": ckpt_path.name,
+                    "checkpoint_available": ckpt_path.exists(),
+                    "loaded": loaded_model is not None,
+                    "total_parameters": (
+                        int(loaded_model.count_parameters())
+                        if loaded_model is not None and hasattr(loaded_model, "count_parameters")
+                        else bench.get("total_parameters")
+                    ),
+                    "val_accuracy": bench.get("accuracy"),
+                    "blight_f1": bench.get("blight_f1"),
+                    "blight_recall": bench.get("blight_recall"),
+                    "avg_inference_ms_per_sample": bench.get("avg_inference_ms_per_sample"),
+                }
+            )
+        return entries
+
+
+@lru_cache(maxsize=1)
+def get_service() -> TerraSpectraService:
+    """Provide singleton TerraSpectraService instance for FastAPI dependencies."""
+    return TerraSpectraService()
