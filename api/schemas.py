@@ -71,3 +71,48 @@ class AnalyticsSummaryResponse(BaseModel):
     quadrantRisk: list[dict[str, Any]]
     spectralCurves: dict[str, Any]
     degradationTrajectory: dict[str, Any]
+
+
+class HeatmapCell(BaseModel):
+    id: str
+    gridRow: int
+    gridCol: int
+    center: list[float]
+    polygon: list[list[float]]
+    blightProbability: float
+    stressScore: float
+    predictedClass: int
+    riskLevel: str
+    zone: str
+
+
+class HeatmapPredictionResponse(BaseModel):
+    parcelId: str
+    parcelName: str
+    modelType: str
+    modelArchitecture: str
+    timestamp: str
+    inferenceResolutionMeters: int
+    gridShape: list[int]
+    totalAcreage: float
+    atRiskAcreage: float
+    criticalHotspotsCount: int
+    cells: list[HeatmapCell]
+
+
+class PixelSpectralPoint(BaseModel):
+    wavelengthNm: float
+    reflectance: float
+
+
+class PixelInspectResponse(BaseModel):
+    row: int
+    col: int
+    zone: str
+    modelType: str
+    modelArchitecture: str
+    predictedClass: int
+    riskLevel: str
+    probabilities: dict[str, float]
+    spectralAttention: list[float] | None = None
+    spectrum: list[PixelSpectralPoint]

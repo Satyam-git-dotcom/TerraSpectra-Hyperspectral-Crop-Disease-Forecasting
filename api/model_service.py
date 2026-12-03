@@ -20,6 +20,7 @@ if str(ML_ROOT) not in sys.path:
 
 from src.config import (  # noqa: E402
     DEFAULT_ANALYTICS_PAYLOAD_PATH,
+    DEFAULT_HDF5_PATH,
     DEFAULT_METADATA_PATH,
     DEFAULT_MODEL_BENCHMARK_PATH,
     DEFAULT_MODEL_CHECKPOINT,
@@ -27,7 +28,15 @@ from src.config import (  # noqa: E402
     DEFAULT_VIT_CHECKPOINT,
     FARM_SPEC,
 )
+from src.loader import HyperspectralCube, load_cube  # noqa: E402
 from src.train import get_device, load_model_checkpoint  # noqa: E402
+
+from api.tiling import (  # noqa: E402
+    encode_rgba_png,
+    inspect_pixel_telemetry,
+    latlon_to_rowcol,
+    run_tiled_inference,
+)
 
 
 class TerraSpectraService:
@@ -39,6 +48,9 @@ class TerraSpectraService:
         self._models: dict[str, nn.Module] = {}
         self._checkpoints_meta: dict[str, dict[str, Any]] = {}
         self._pca_cube: np.ndarray | None = None
+        self._raw_cube: HyperspectralCube | None = None
+        self._heatmap_cache: dict[tuple[str, int], dict[str, Any]] = {}
+        self._png_tile_cache: dict[tuple[str, int], bytes] = {}
 
     @property
     def checkpoint_paths(self) -> dict[str, Path]:
@@ -79,6 +91,105 @@ class TerraSpectraService:
                     )
                 self._pca_cube = np.load(DEFAULT_PCA_ARRAY_PATH)
             return self._pca_cube
+
+    def get_raw_cube(self) -> HyperspectralCube:
+        """Return cached 220-band HyperspectralCube for pixel spectral curve inspection."""
+        with self._lock:
+            if self._raw_cube is None:
+                if not DEFAULT_HDF5_PATH.exists():
+                    raise FileNotFoundError(f"HDF5 cube missing at {DEFAULT_HDF5_PATH}")
+                self._raw_cube = load_cube(DEFAULT_HDF5_PATH)
+            return self._raw_cube
+
+    def _ensure_tiled_inference(self, model_type: str = "vit_hybrid", step: int = 4) -> dict[str, Any]:
+        cache_key = (model_type, step)
+        with self._lock:
+            cached = self._heatmap_cache.get(cache_key)
+        if cached is not None:
+            return cached
+
+        model, _ = self.get_model(model_type)
+        pca_cube = self.get_pca_cube()
+        meta = self.get_parcel_metadata()
+        result = run_tiled_inference(
+            model=model,
+            model_type=model_type,
+            pca_cube=pca_cube,
+            bounds_wgs84=meta["bounds_wgs84"],
+            step=step,
+            device=self.device,
+        )
+        with self._lock:
+            self._heatmap_cache[cache_key] = result
+        return result
+
+    def get_heatmap(
+        self,
+        model_type: str = "vit_hybrid",
+        step: int = 4,
+        min_prob: float = 0.0,
+        zone: str | None = None,
+    ) -> dict[str, Any]:
+        """Return inferred heatmap cells filtered by threshold and optional quadrant zone."""
+        full = self._ensure_tiled_inference(model_type=model_type, step=step)
+        cells = full["cells"]
+        if min_prob > 0.0:
+            cells = [c for c in cells if c["blightProbability"] >= min_prob]
+        if zone:
+            zone_lower = zone.lower()
+            cells = [c for c in cells if zone_lower in c["zone"].lower()]
+
+        return {k: v for k, v in full.items() if k != "_rgba_grid"} | {"cells": cells}
+
+    def get_risk_tile_png(self, model_type: str = "vit_hybrid", step: int = 4) -> bytes:
+        """Render and cache an RGBA PNG risk raster tile from inferred probabilities."""
+        cache_key = (model_type, step)
+        with self._lock:
+            cached_png = self._png_tile_cache.get(cache_key)
+        if cached_png is not None:
+            return cached_png
+
+        full = self._ensure_tiled_inference(model_type=model_type, step=step)
+        png_bytes = encode_rgba_png(full["_rgba_grid"])
+        with self._lock:
+            self._png_tile_cache[cache_key] = png_bytes
+        return png_bytes
+
+    def inspect_pixel(
+        self,
+        model_type: str = "vit_hybrid",
+        row: int | None = None,
+        col: int | None = None,
+        lat: float | None = None,
+        lon: float | None = None,
+    ) -> dict[str, Any]:
+        """Inspect single pixel neural prediction, ViT attention, and 220-band spectrum."""
+        pca_cube = self.get_pca_cube()
+        raw_cube = self.get_raw_cube()
+        meta = self.get_parcel_metadata()
+        model, _ = self.get_model(model_type)
+
+        if row is None or col is None:
+            if lat is None or lon is None:
+                raise ValueError("Provide either (row, col) or (lat, lon) coordinates")
+            row, col = latlon_to_rowcol(
+                lat=lat,
+                lon=lon,
+                bounds_wgs84=meta["bounds_wgs84"],
+                height=pca_cube.shape[1],
+                width=pca_cube.shape[2],
+            )
+
+        return inspect_pixel_telemetry(
+            model=model,
+            model_type=model_type,
+            pca_cube=pca_cube,
+            raw_cube_data=raw_cube.data,
+            wavelengths_nm=raw_cube.wavelengths_nm,
+            row=row,
+            col=col,
+            device=self.device,
+        )
 
     def get_parcel_metadata(self) -> dict[str, Any]:
         """Read farm_metadata.json and enrich with spectral band bounds."""

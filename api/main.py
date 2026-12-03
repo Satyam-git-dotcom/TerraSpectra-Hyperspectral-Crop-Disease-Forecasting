@@ -4,15 +4,17 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from api.model_service import TerraSpectraService, get_service
 from api.schemas import (
     AnalyticsSummaryResponse,
     HealthResponse,
+    HeatmapPredictionResponse,
     ModelsRegistryResponse,
     ParcelMetadataResponse,
+    PixelInspectResponse,
 )
 from src.config import DEFAULT_ANALYTICS_PAYLOAD_PATH, DEFAULT_PCA_ARRAY_PATH
 
@@ -94,3 +96,61 @@ def get_analytics_summary(
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     return AnalyticsSummaryResponse(**payload)
+
+
+@app.get("/api/v1/heatmap", response_model=HeatmapPredictionResponse, tags=["inference"])
+def predict_heatmap_tiles(
+    model_type: str = Query("vit_hybrid", pattern="^(3dcnn|vit_hybrid)$"),
+    step: int = Query(4, ge=2, le=10),
+    min_prob: float = Query(0.0, ge=0.0, le=1.0),
+    zone: str | None = Query(None),
+    service: TerraSpectraService = Depends(get_service),
+) -> HeatmapPredictionResponse:
+    """Run (or serve cached) batched spatial-spectral inference over the parcel grid."""
+    try:
+        payload = service.get_heatmap(
+            model_type=model_type,
+            step=step,
+            min_prob=min_prob,
+            zone=zone,
+        )
+    except (FileNotFoundError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return HeatmapPredictionResponse(**payload)
+
+
+@app.get("/api/v1/inspect", response_model=PixelInspectResponse, tags=["inference"])
+def inspect_pixel(
+    row: int | None = Query(None, ge=0, le=200),
+    col: int | None = Query(None, ge=0, le=200),
+    lat: float | None = Query(None),
+    lon: float | None = Query(None),
+    model_type: str = Query("vit_hybrid", pattern="^(3dcnn|vit_hybrid)$"),
+    service: TerraSpectraService = Depends(get_service),
+) -> PixelInspectResponse:
+    """Inspect a single parcel pixel's prediction, ViT attention, and spectral curve."""
+    try:
+        payload = service.inspect_pixel(
+            model_type=model_type,
+            row=row,
+            col=col,
+            lat=lat,
+            lon=lon,
+        )
+    except (FileNotFoundError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return PixelInspectResponse(**payload)
+
+
+@app.get("/api/v1/tiles/risk.png", tags=["tiles"])
+def get_risk_raster_tile(
+    model_type: str = Query("vit_hybrid", pattern="^(3dcnn|vit_hybrid)$"),
+    step: int = Query(4, ge=2, le=10),
+    service: TerraSpectraService = Depends(get_service),
+) -> Response:
+    """Serve dynamic RGBA PNG disease risk raster tile for Deck.gl BitmapLayer."""
+    try:
+        png_bytes = service.get_risk_tile_png(model_type=model_type, step=step)
+    except (FileNotFoundError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return Response(content=png_bytes, media_type="image/png")
