@@ -116,3 +116,33 @@ class PixelInspectResponse(BaseModel):
     probabilities: dict[str, float]
     spectralAttention: list[float] | None = None
     spectrum: list[PixelSpectralPoint]
+
+
+class TemporalSnapshotEntry(BaseModel):
+    dayOffset: int
+    label: str
+    captureDate: str
+    timestamp: str
+    stage: str
+    rgbVisible: bool
+    atRiskAcreage: float
+    criticalHotspotsCount: int
+    maxBlightProbability: float
+    meanZoneBStress: float
+
+
+class TemporalTimelineResponse(BaseModel):
+    parcelId: str
+    modelType: str
+    scenario: str
+    snapshots: list[TemporalSnapshotEntry]
+
+
+class TemporalHeatmapResponse(HeatmapPredictionResponse):
+    dayOffset: int
+    dayLabel: str
+    scenario: str
+    stage: str
+    rgbVisible: bool
+    maxBlightProbability: float
+    meanZoneBStress: float

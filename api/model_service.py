@@ -31,6 +31,10 @@ from src.config import (  # noqa: E402
 from src.loader import HyperspectralCube, load_cube  # noqa: E402
 from src.train import get_device, load_model_checkpoint  # noqa: E402
 
+from api.temporal import (  # noqa: E402
+    build_temporal_timeline_summary,
+    generate_temporal_heatmap,
+)
 from api.tiling import (  # noqa: E402
     encode_rgba_png,
     inspect_pixel_telemetry,
@@ -190,6 +194,37 @@ class TerraSpectraService:
             col=col,
             device=self.device,
         )
+
+    def get_temporal_snapshots(
+        self,
+        model_type: str = "vit_hybrid",
+        step: int = 5,
+        scenario: str = "untreated",
+    ) -> dict[str, Any]:
+        """Return multi-pass temporal timeline metrics across D-21 -> D0."""
+        base = self._ensure_tiled_inference(model_type=model_type, step=step)
+        return build_temporal_timeline_summary(base_heatmap=base, scenario=scenario)
+
+    def get_temporal_heatmap(
+        self,
+        day_offset: int = -21,
+        scenario: str = "untreated",
+        model_type: str = "vit_hybrid",
+        step: int = 5,
+        min_prob: float = 0.0,
+    ) -> dict[str, Any]:
+        """Return spatial heatmap grid projected to a specific temporal pass & scenario."""
+        base = self._ensure_tiled_inference(model_type=model_type, step=step)
+        projected = generate_temporal_heatmap(
+            base_heatmap=base,
+            day_offset=day_offset,
+            scenario=scenario,
+        )
+        if min_prob > 0.0:
+            projected["cells"] = [
+                c for c in projected["cells"] if c["blightProbability"] >= min_prob
+            ]
+        return projected
 
     def get_parcel_metadata(self) -> dict[str, Any]:
         """Read farm_metadata.json and enrich with spectral band bounds."""

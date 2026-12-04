@@ -15,6 +15,8 @@ from api.schemas import (
     ModelsRegistryResponse,
     ParcelMetadataResponse,
     PixelInspectResponse,
+    TemporalHeatmapResponse,
+    TemporalTimelineResponse,
 )
 from src.config import DEFAULT_ANALYTICS_PAYLOAD_PATH, DEFAULT_PCA_ARRAY_PATH
 
@@ -154,3 +156,45 @@ def get_risk_raster_tile(
     except (FileNotFoundError, ValueError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return Response(content=png_bytes, media_type="image/png")
+
+
+@app.get("/api/v1/temporal/snapshots", response_model=TemporalTimelineResponse, tags=["temporal"])
+def get_temporal_snapshots(
+    scenario: str = Query("untreated", pattern="^(untreated|spot_treated)$"),
+    model_type: str = Query("vit_hybrid", pattern="^(3dcnn|vit_hybrid)$"),
+    step: int = Query(5, ge=2, le=10),
+    service: TerraSpectraService = Depends(get_service),
+) -> TemporalTimelineResponse:
+    """Return multi-pass temporal disease progression summaries across D-21 to D0."""
+    try:
+        payload = service.get_temporal_snapshots(
+            model_type=model_type,
+            step=step,
+            scenario=scenario,
+        )
+    except (FileNotFoundError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return TemporalTimelineResponse(**payload)
+
+
+@app.get("/api/v1/temporal/heatmap", response_model=TemporalHeatmapResponse, tags=["temporal"])
+def get_temporal_heatmap(
+    day_offset: int = Query(-21),
+    scenario: str = Query("untreated", pattern="^(untreated|spot_treated)$"),
+    model_type: str = Query("vit_hybrid", pattern="^(3dcnn|vit_hybrid)$"),
+    step: int = Query(5, ge=2, le=10),
+    min_prob: float = Query(0.0, ge=0.0, le=1.0),
+    service: TerraSpectraService = Depends(get_service),
+) -> TemporalHeatmapResponse:
+    """Return spatial heatmap grid projected to a historical or forecast revisit pass."""
+    try:
+        payload = service.get_temporal_heatmap(
+            day_offset=day_offset,
+            scenario=scenario,
+            model_type=model_type,
+            step=step,
+            min_prob=min_prob,
+        )
+    except (FileNotFoundError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return TemporalHeatmapResponse(**payload)
