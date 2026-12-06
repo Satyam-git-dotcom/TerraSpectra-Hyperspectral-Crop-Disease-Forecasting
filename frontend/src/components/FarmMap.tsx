@@ -1,8 +1,19 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import DeckGL from "@deck.gl/react";
 import { BitmapLayer, GeoJsonLayer, PolygonLayer, TextLayer } from "@deck.gl/layers";
 import Map, { NavigationControl } from "react-map-gl/maplibre";
 import type { MapViewState } from "@deck.gl/core";
+import {
+  TEMPORAL_PASSES,
+  checkApiHealth,
+  fetchTemporalHeatmap,
+  inspectPixelLive,
+  type DayOffset,
+  type ModelType,
+  type PixelInspectResult,
+  type TemporalHeatmapResult,
+  type TemporalScenario,
+} from "../api/client";
 import {
   DEFAULT_FARM_BOUNDS,
   FARM_BOUNDARY_GEOJSON,
@@ -31,6 +42,7 @@ import {
 import { TelemetryPanel } from "./TelemetryPanel";
 import { BottomStatusBar } from "./BottomStatusBar";
 import { AnalyticsModal } from "./AnalyticsModal";
+import { TemporalScrubber } from "./TemporalScrubber";
 
 const INITIAL_VIEW_STATE: MapViewState = {
   longitude: FARM_CENTER.longitude,
@@ -131,6 +143,15 @@ export function FarmMap() {
   const [cursorCoord, setCursorCoord] = useState<{ lon: number; lat: number } | null>(null);
   const [activeCell, setActiveCell] = useState<HeatmapGridCell | null>(null);
   const [activeQuadrant, setActiveQuadrant] = useState<QuadrantProperties | null>(null);
+  const [liveInspect, setLiveInspect] = useState<PixelInspectResult | null>(null);
+
+  // Week 4 Temporal Progression & FastAPI state
+  const [apiOnline, setApiOnline] = useState<boolean>(false);
+  const [dayOffset, setDayOffset] = useState<DayOffset>(-21);
+  const [scenario, setScenario] = useState<TemporalScenario>("untreated");
+  const [modelType, setModelType] = useState<ModelType>("vit_hybrid");
+  const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [temporalHeatmap, setTemporalHeatmap] = useState<TemporalHeatmapResult | null>(null);
 
   const [toggles, setToggles] = useState<LayerToggles>({
     boundary: true,
@@ -141,17 +162,54 @@ export function FarmMap() {
     diseaseHeatmap: true,
   });
 
+  // Detect live FastAPI server on mount
+  useEffect(() => {
+    let active = true;
+    checkApiHealth().then((online) => {
+      if (active) setApiOnline(online);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Load spatial prediction grid for the selected temporal pass & scenario
+  useEffect(() => {
+    let cancelled = false;
+    fetchTemporalHeatmap(dayOffset, scenario, modelType, apiOnline).then((res) => {
+      if (!cancelled) setTemporalHeatmap(res);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [dayOffset, scenario, modelType, apiOnline]);
+
+  // 21-Day playback loop when Play is active
+  useEffect(() => {
+    if (!isPlaying) return;
+    const timer = window.setInterval(() => {
+      setDayOffset((prev) => {
+        const idx = TEMPORAL_PASSES.findIndex((p) => p.dayOffset === prev);
+        const nextIdx = (idx + 1) % TEMPORAL_PASSES.length;
+        return TEMPORAL_PASSES[nextIdx].dayOffset;
+      });
+    }, 1400);
+    return () => window.clearInterval(timer);
+  }, [isPlaying]);
+
   const mapStyle = useMemo(() => getMapStyle(basemapMode), [basemapMode]);
 
   const toggleLayer = (layer: keyof LayerToggles) => {
     setToggles((prev) => ({ ...prev, [layer]: !prev[layer] }));
   };
 
+  const activeCellsSource = temporalHeatmap?.cells ?? MOCK_HEATMAP_PREDICTIONS.cells;
+
   const filteredHeatmapCells = useMemo(() => {
-    return MOCK_HEATMAP_PREDICTIONS.cells.filter(
+    return activeCellsSource.filter(
       (c) => c.blightProbability >= riskThreshold
     );
-  }, [riskThreshold]);
+  }, [activeCellsSource, riskThreshold]);
 
   const filteredAcreage = useMemo(() => {
     const cellAcreage = (40 * 40) / 4046.8564224;
@@ -284,7 +342,13 @@ export function FarmMap() {
           highlightColor: [255, 255, 255, 95],
           onClick: (info) => {
             if (info.object) {
-              setActiveCell(info.object);
+              const cell = info.object as HeatmapGridCell;
+              setActiveCell(cell);
+              if (apiOnline) {
+                inspectPixelLive(cell.gridRow, cell.gridCol, modelType).then((res) => {
+                  if (res) setLiveInspect(res);
+                });
+              }
             }
           },
         })
@@ -416,13 +480,34 @@ Stress Index: ${(c.stressScore * 100).toFixed(1)}%`,
         <TelemetryPanel
           activeCell={activeCell}
           activeQuadrant={activeQuadrant}
+          liveInspect={liveInspect}
           onClearActive={() => {
             setActiveCell(null);
             setActiveQuadrant(null);
+            setLiveInspect(null);
           }}
           onOpenAnalytics={() => setIsAnalyticsOpen(true)}
         />
       )}
+
+      {/* Week 4 Temporal Progression Timeline Scrubber */}
+      <TemporalScrubber
+        dayOffset={dayOffset}
+        onDayChange={(next) => {
+          setIsPlaying(false);
+          setDayOffset(next);
+        }}
+        scenario={scenario}
+        onScenarioChange={setScenario}
+        isPlaying={isPlaying}
+        onTogglePlay={() => setIsPlaying((p) => !p)}
+        modelType={modelType}
+        onModelTypeChange={setModelType}
+        atRiskAcreage={temporalHeatmap?.atRiskAcreage ?? filteredAcreage}
+        apiOnline={apiOnline}
+        isLeftPanelOpen={isLeftPanelOpen}
+        isRightPanelOpen={isRightPanelOpen}
+      />
 
       {/* Bottom Coordinate & System Status Bar */}
       <BottomStatusBar
@@ -430,6 +515,9 @@ Stress Index: ${(c.stressScore * 100).toFixed(1)}%`,
         pitch={viewState.pitch ?? 0}
         bearing={viewState.bearing ?? 0}
         zoom={viewState.zoom ?? 13.8}
+        apiOnline={apiOnline}
+        dataSource={temporalHeatmap?.source ?? "offline_snapshot"}
+        modelType={modelType}
       />
 
       {/* Week 3 Analytics Overlay */}

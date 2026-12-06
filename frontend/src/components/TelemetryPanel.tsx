@@ -1,10 +1,12 @@
 import { useMemo } from "react";
+import type { PixelInspectResult } from "../api/client";
 import type { HeatmapGridCell } from "../data/mockHeatmap";
 import type { QuadrantProperties } from "../data/farmLayers";
 
 interface TelemetryPanelProps {
   activeCell: HeatmapGridCell | null;
   activeQuadrant: QuadrantProperties | null;
+  liveInspect?: PixelInspectResult | null;
   onClearActive: () => void;
   onOpenAnalytics: () => void;
 }
@@ -23,6 +25,7 @@ const SPECTRAL_BANDS = [
 export function TelemetryPanel({
   activeCell,
   activeQuadrant,
+  liveInspect,
   onClearActive,
   onOpenAnalytics,
 }: TelemetryPanelProps) {
@@ -210,17 +213,36 @@ export function TelemetryPanel({
                     overflow: "hidden",
                   }}
                 >
-                  <div
-                    style={{
-                      height: "100%",
-                      width: `${activeCell.stressScore * 100}%`,
-                      background: "linear-gradient(90deg, #10b981, #f59e0b)",
-                    }}
-                  />
+                    <div
+                      style={{
+                        height: "100%",
+                        width: `${activeCell.stressScore * 100}%`,
+                        background: "linear-gradient(90deg, #10b981, #f59e0b)",
+                      }}
+                    />
+                  </div>
                 </div>
               </div>
+              {liveInspect &&
+                liveInspect.row === activeCell.gridRow &&
+                liveInspect.col === activeCell.gridCol && (
+                  <div
+                    style={{
+                      marginTop: 8,
+                      padding: "6px 8px",
+                      borderRadius: 6,
+                      background: "rgba(56, 189, 248, 0.12)",
+                      border: "1px solid rgba(56, 189, 248, 0.35)",
+                      fontSize: 10,
+                      color: "#7dd3fc",
+                    }}
+                  >
+                    ⚡ <strong>LIVE FASTAPI ({liveInspect.modelArchitecture}):</strong>{" "}
+                    Blight {(liveInspect.probabilities.blight * 100).toFixed(1)}% ·{" "}
+                    Healthy {(liveInspect.probabilities.healthy * 100).toFixed(1)}%
+                  </div>
+                )}
             </div>
-          </div>
         ) : activeQuadrant ? (
           <div style={{ marginTop: 6 }}>
             <div style={{ fontSize: 14, fontWeight: 700, color: "#f8fafc", fontFamily: "Inter, sans-serif" }}>

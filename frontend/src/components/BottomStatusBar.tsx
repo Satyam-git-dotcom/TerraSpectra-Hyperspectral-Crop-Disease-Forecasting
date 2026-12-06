@@ -1,11 +1,24 @@
+import type { ModelType } from "../api/client";
+
 interface BottomStatusBarProps {
   cursorCoord: { lon: number; lat: number } | null;
   pitch: number;
   bearing: number;
   zoom: number;
+  apiOnline: boolean;
+  dataSource: "live_api" | "offline_snapshot";
+  modelType: ModelType;
 }
 
-export function BottomStatusBar({ cursorCoord, pitch, bearing, zoom }: BottomStatusBarProps) {
+export function BottomStatusBar({
+  cursorCoord,
+  pitch,
+  bearing,
+  zoom,
+  apiOnline,
+  dataSource,
+  modelType,
+}: BottomStatusBarProps) {
   // Approximate conversion to UTM Zone 10N for tactical display
   const utmCoord = cursorCoord
     ? {
@@ -70,6 +83,26 @@ export function BottomStatusBar({ cursorCoord, pitch, bearing, zoom }: BottomSta
         </div>
         <div>
           BEARING: <span style={{ color: "#e2e8f0" }}>{Math.round(bearing)}°</span>
+        </div>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 5,
+            padding: "2px 8px",
+            borderRadius: 4,
+            background: "rgba(15, 23, 42, 0.6)",
+            border: "1px solid rgba(148, 163, 184, 0.15)",
+            fontSize: 9.5,
+            color: apiOnline ? "#34d399" : "#fbbf24",
+          }}
+        >
+          <span className={apiOnline ? "beacon-emerald" : undefined} />
+          <span>
+            {dataSource === "live_api"
+              ? `LIVE API (${modelType.toUpperCase()})`
+              : "OFFLINE SNAPSHOT"}
+          </span>
         </div>
         <div
           style={{
